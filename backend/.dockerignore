@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+test_*.py
+test_payload.json
+make_*.py
+train_bundle.py
+quality_gate.py
+gate_report.json
