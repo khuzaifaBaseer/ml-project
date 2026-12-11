@@ -18,11 +18,16 @@ data = pd.read_csv(ROOT / "data/gate_test.csv")
 
 failures = []
 
-# Gate 1: leakage check
+# Gate 1: leakage check (fails fast, before any prediction)
 leaky = sorted(FORBIDDEN.intersection(features))
 if leaky:
-    failures.append(f"Leaky identifier features in model: {leaky}")
-
+    msg = f"Leaky identifier features in model: {leaky}"
+    print("QUALITY GATE: FAILED")
+    print("  -", msg)
+    (ROOT / "backend/gate_report.json").write_text(
+        json.dumps({"threshold": MIN_RECALL, "recall": None, "worst_class": None,
+                    "failures": [msg]}, indent=2), encoding="utf-8")
+    sys.exit(1)
 # Gate 2: per-class recall check
 pred = model.predict(data[features])
 classes = list(model.classes_)
