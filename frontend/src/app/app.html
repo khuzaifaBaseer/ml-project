@@ -1,7 +1,7 @@
 <main class="shell">
   <header>
     <h1>IoT Intrusion Detection Dashboard</h1>
-    <p>Teaching prototype • Gradient boosting model on IoTID20 (15 flow features)</p>
+    <p>Teaching prototype • Gradient boosting model on IoTID20 (15 flow features) • Angular → PHP API → Python model service</p>
   </header>
 
   @if (deployedStatic) {
@@ -21,7 +21,7 @@
       }
     </div>
     <button type="submit" [disabled]="loading() || deployedStatic">
-      {{ loading() ? 'Predicting…' : 'Run local prediction' }}
+      {{ loading() ? 'Predicting…' : 'Run prediction' }}
     </button>
   </form>
 

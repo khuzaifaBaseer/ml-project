@@ -13,8 +13,9 @@ import { PredictionService, PredictionResponse } from './prediction.service';
 })
 export class App {
   readonly fields = FEATURES;
-  readonly deployedStatic = !['localhost', '127.0.0.1']
-    .includes(window.location.hostname);
+  // Only the GitHub Pages copy is static (no API behind it). Localhost, Docker
+  // Compose and the AWS EC2 public IP/DNS all have nginx forwarding /api/.
+  readonly deployedStatic = window.location.hostname.endsWith('github.io');
 
   values: Record<string, string | number | null> = {};
   loading = signal(false);
@@ -32,7 +33,7 @@ export class App {
     this.result.set(null);
 
     if (this.deployedStatic) {
-      this.error.set('Static GitHub Pages demo: start Angular + Flask locally for predictions.');
+      this.error.set('Static GitHub Pages demo: run the Docker Compose stack (locally or on AWS EC2) for predictions.');
       return;
     }
 
