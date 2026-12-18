@@ -6,6 +6,28 @@
 \usetikzlibrary{positioning,arrows.meta,fit}
 \newcommand{\tv}[1]{\textbf{[TO VERIFY: #1]}}
 
+% ---- MDPI metadata ----------------------------------------------------------
+% MDPI has changed these macro names between template versions (Overleaf's
+% "MDPI Article Template" may be older or newer than the one on mdpi.com).
+% \providecommand only defines a macro if the class does not, so this file
+% compiles with any version; the editorial office fills these in anyway.
+\makeatletter
+\providecommand{\firstpage}[1]{}\providecommand{\@firstpage}{1}
+\providecommand{\pubvolume}[1]{}\providecommand{\issuenum}[1]{}
+\providecommand{\articlenumber}[1]{}\providecommand{\pubyear}[1]{}
+\providecommand{\copyrightyear}[1]{}\providecommand{\history}[1]{}
+\providecommand{\datereceived}[1]{}\providecommand{\daterevised}[1]{}
+\providecommand{\dateaccepted}[1]{}\providecommand{\datepublished}[1]{}
+\providecommand{\hreflink}[1]{}\providecommand{\TitleCitation}[1]{}
+\providecommand{\AuthorCitation}[1]{}\providecommand{\corres}[1]{}
+% Back-matter macros and \extralength exist only in newer MDPI classes.
+\providecommand{\institutionalreview}[1]{\noindent{\bfseries Institutional Review Board Statement:} #1\par\vspace{6pt}}
+\providecommand{\informedconsent}[1]{\noindent{\bfseries Informed Consent Statement:} #1\par\vspace{6pt}}
+\providecommand{\dataavailability}[1]{\noindent{\bfseries Data Availability Statement:} #1\par\vspace{6pt}}
+% fancyhdr asks for a 20pt header; enlarge it and move the top margin up by the same amount
+\AtBeginDocument{\ifdim\headheight<20pt\addtolength{\topmargin}{-\dimexpr20pt-\headheight\relax}\setlength{\headheight}{20pt}\fi}
+\ifdefined\extralength\else\newlength{\extralength}\setlength{\extralength}{0pt}\fi
+\makeatother
 \firstpage{1}
 \makeatletter
 \setcounter{page}{\@firstpage}
@@ -29,7 +51,7 @@
 \AuthorCitation{Baseer, K.; Peerzada, A.J.}
 \address{%
 $^{1}$ \quad Department of Software Engineering, Air University, Islamabad 44000, Pakistan}
-\corresp{Correspondence: 232061@students.au.edu.pk}
+\corres{Correspondence: 232061@students.au.edu.pk}
 
 \abstract{Machine-learning intrusion detection systems (IDSs) for the Internet of Things (IoT) are usually judged by one aggregate score, which can hide failure on individual attack classes and can be inflated by identifier features that leak the label. We replicate the Firefly-optimised LSTM-based IDS of Ogunseyi and Thiyagarajan on IoTID20 and extend it with a leakage-aware and class-aware quality gate inside a continuous integration and continuous delivery (CI/CD) pipeline. With the published preprocessing and hyperparameters, our Keras and PyTorch LSTMs both reach 79.60\% accuracy (published: 89.54\%), and gradient boosting reaches 88.89\%. Adding the source port raises Random Forest accuracy from 88.35\% to 97.80\% without reflecting attack behaviour. The gate rejects a model that uses identifier features or whose recall on any class is below a threshold. It blocks the deployed 15-feature gradient boosting model (83.92\% accuracy) because MITM ARP Spoofing recall is 19.33\% against a 60\% threshold; after class weighting, MITM recall is 61.87\% and the gate passes, at a cost of 5.28 points of accuracy. The prototype (Angular front end, PHP REST API, Python model service, decoupled GitHub Actions workflows, Docker Compose, AWS EC2 deployment, and Ansible configuration) is publicly available.}
 
@@ -119,7 +141,8 @@ We use IoTID20 \cite{r2}, which contains 625,783 flow records and 86 columns. Th
 
 \subsection{Feature Set and Models}
 
-We use the 15 features that the base study selected: Protocol, Tot\_Bwd\_Pkts, Flow\_Pkts/s, Flow\_IAT\_Min, Fwd\_IAT\_Mean, Fwd\_Pkts/s, SYN\_Flag\_Cnt, RST\_Flag\_Cnt, URG\_Flag\_Cnt, ECE\_Flag\_Cnt, Fwd\_Seg\_Size\_Avg, Subflow\_Fwd\_Pkts, Subflow\_Bwd\_Pkts, Subflow\_Bwd\_Byts, and Fwd\_Act\_Data\_Pkts. We train the LSTM of \cite{r1} in Keras and in PyTorch, and a histogram-based gradient boosting classifier (300 iterations, learning rate 0.1, at most 127 leaf nodes, seed 42) in a scikit-learn pipeline with the min-max scaler. The deployed model is the gradient boosting pipeline, saved with its feature list and version, with class weighting switched on.
+{\let\oldus\_\renewcommand{\_}{\oldus\allowbreak}% let long feature names break after underscores
+We use the 15 features that the base study selected: Protocol, Tot\_Bwd\_Pkts, Flow\_Pkts/s, Flow\_IAT\_Min, Fwd\_IAT\_Mean, Fwd\_Pkts/s, SYN\_Flag\_Cnt, RST\_Flag\_Cnt, URG\_Flag\_Cnt, ECE\_Flag\_Cnt, Fwd\_Seg\_Size\_Avg, Subflow\_Fwd\_Pkts, Subflow\_Bwd\_Pkts, Subflow\_Bwd\_Byts, and Fwd\_Act\_Data\_Pkts. We train the LSTM of \cite{r1} in Keras and in PyTorch, and a histogram-based gradient boosting classifier (300 iterations, learning rate 0.1, at most 127 leaf nodes, seed 42) in a scikit-learn pipeline with the min-max scaler. The deployed model is the gradient boosting pipeline, saved with its feature list and version, with class weighting switched on.\par}
 
 \subsection{Identifier Audit}\label{sec:audit}
 
@@ -255,9 +278,9 @@ We applied the gate of Algorithm~\ref{alg:gate} to two gradient boosting pipelin
 \caption{Gate results on the 15-feature gradient boosting models (recall in percent).\label{tab:gate}}
 \scriptsize
 \setlength{\tabcolsep}{3pt}
-\begin{tabularx}{\textwidth}{lrrrrrrrrc}
+\begin{tabularx}{\textwidth}{Xrrrrrrrrc}
 \toprule
-\textbf{Model} & \textbf{Acc.} & \textbf{W-F1} & \textbf{DoS} & \textbf{MITM} & \textbf{Mirai} & \textbf{Normal} & \textbf{Scan} & $\boldsymbol{R_{\min}}$ & \textbf{Gate}\\
+\textbf{Model} & \textbf{Acc.} & \textbf{W-F1} & \textbf{DoS} & \textbf{MITM} & \textbf{Mirai} & \textbf{Normal} & \textbf{Scan} & $\mathbf{R}_{\mathbf{min}}$ & \textbf{Gate}\\
 \midrule
 E13, unweighted         & 83.92 & 83.09 & 99.80 & 19.33 & 90.53 & 85.67 & 65.67 & 19.33 & FAIL\\
 E14, weighted           & 78.64 & 81.12 & 99.80 & 61.87 & 75.27 & 89.07 & 80.00 & 61.87 & PASS\\
@@ -312,21 +335,21 @@ We proposed a leakage-aware and class-aware quality gate that fails a build when
 \funding{This research received no external funding.}
 \institutionalreview{Not applicable.}
 \informedconsent{Not applicable.}
-\dataavailability{The IoTID20 dataset is publicly available \cite{r2,r3}. The code for training, the quality gate, the PHP API, the model service, the front end, the Docker, CI, EC2 and Ansible configuration, and the manuscript source is available at https://github.com/khuzaifaBaseer/ml-project.}
+\dataavailability{The IoTID20 dataset is publicly available \cite{r2,r3}. The code for training, the quality gate, the PHP API, the model service, the front end, the Docker, CI, EC2 and Ansible configuration, and the manuscript source is available at \url{https://github.com/khuzaifaBaseer/ml-project}.}
 \acknowledgments{During the preparation of this manuscript and the accompanying software, the author used Claude (Anthropic) for code generation, debugging, and language editing. The author has reviewed and edited all output and takes full responsibility for the content of this publication.}
 \conflictsofinterest{The authors declare no conflicts of interest.}
 
 \begin{adjustwidth}{-\extralength}{0cm}
 \reftitle{References}
 \begin{thebibliography}{999}
-\bibitem{r1} Ogunseyi, T.B.; Thiyagarajan, G. An Explainable LSTM-Based Intrusion Detection System Optimized by Firefly Algorithm for IoT Networks. \emph{Sensors} \textbf{2025}, \emph{25}, 2288. https://doi.org/10.3390/s25072288
+\bibitem{r1} Ogunseyi, T.B.; Thiyagarajan, G. An Explainable LSTM-Based Intrusion Detection System Optimized by Firefly Algorithm for IoT Networks. \emph{Sensors} \textbf{2025}, \emph{25}, 2288. \url{https://doi.org/10.3390/s25072288}
 \bibitem{r2} Ullah, I.; Mahmoud, Q.H. A Scheme for Generating a Dataset for Anomalous Activity Detection in IoT Networks. In Proceedings of the 33rd Canadian Conference on Artificial Intelligence (Canadian AI 2020), Ottawa, ON, Canada, 13--15 May 2020; Springer: Cham, Switzerland, 2020; pp. 508--520.
-\bibitem{r3} Kang, H.; Ahn, D.H.; Lee, G.M.; Yoo, J.D.; Park, K.H.; Kim, H.K. IoT Network Intrusion Dataset. IEEE DataPort, 2019. Available online: https://doi.org/10.21227/q70p-q449 (accessed on 18 December 2026).
-\bibitem{r4} Sirhan, N.N.; Serhan, S.I.; Khraishi, T. The Aggregate--Worst-Class Trade-Off in Feature Selection for IoT Intrusion Detection: A Multi-Objective Study on TON\_IoT. \emph{Computation} \textbf{2026}, \emph{14}, 232. https://doi.org/10.3390/computation14100232
+\bibitem{r3} Kang, H.; Ahn, D.H.; Lee, G.M.; Yoo, J.D.; Park, K.H.; Kim, H.K. IoT Network Intrusion Dataset. IEEE DataPort, 2019. Available online: \url{https://doi.org/10.21227/q70p-q449} (accessed on 18 December 2026).
+\bibitem{r4} Sirhan, N.N.; Serhan, S.I.; Khraishi, T. The Aggregate--Worst-Class Trade-Off in Feature Selection for IoT Intrusion Detection: A Multi-Objective Study on TON\_IoT. \emph{Computation} \textbf{2026}, \emph{14}, 232. \url{https://doi.org/10.3390/computation14100232}
 \bibitem{r5} Arp, D.; Quiring, E.; Pendlebury, F.; Warnecke, A.; Pierazzi, F.; Wressnegger, C.; Cavallaro, L.; Rieck, K. Dos and Don'ts of Machine Learning in Computer Security. In Proceedings of the 31st USENIX Security Symposium, Boston, MA, USA, 10--12 August 2022; pp. 3971--3988.
 \bibitem{r7} Sculley, D.; Holt, G.; Golovin, D.; Davydov, E.; Phillips, T.; Ebner, D.; Chaudhary, V.; Young, M.; Crespo, J.-F.; Dennison, D. Hidden Technical Debt in Machine Learning Systems. In Proceedings of the Advances in Neural Information Processing Systems 28 (NIPS 2015), Montreal, QC, Canada, 7--12 December 2015; pp. 2503--2511.
 \bibitem{r8} Breck, E.; Cai, S.; Nielsen, E.; Salib, M.; Sculley, D. The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction. In Proceedings of the 2017 IEEE International Conference on Big Data (Big Data), Boston, MA, USA, 11--14 December 2017; pp. 1123--1132.
-\bibitem{r9} PSPMANI. EvalGate: CI/CD Pipeline That Blocks Bad Models. GitHub Repository, 2026. Available online: https://github.com/PSPMANI/evalgate (accessed on 18 December 2026).
+\bibitem{r9} PSPMANI. EvalGate: CI/CD Pipeline That Blocks Bad Models. GitHub Repository, 2026. Available online: \url{https://github.com/PSPMANI/evalgate} (accessed on 18 December 2026).
 \bibitem{r10} Chawla, N.V.; Bowyer, K.W.; Hall, L.O.; Kegelmeyer, W.P. SMOTE: Synthetic Minority Over-sampling Technique. \emph{J. Artif. Intell. Res.} \textbf{2002}, \emph{16}, 321--357.
 \bibitem{r11} Hochreiter, S.; Schmidhuber, J. Long Short-Term Memory. \emph{Neural Comput.} \textbf{1997}, \emph{9}, 1735--1780.
 \bibitem{r12} Friedman, J.H. Greedy Function Approximation: A Gradient Boosting Machine. \emph{Ann. Stat.} \textbf{2001}, \emph{29}, 1189--1232.
