@@ -20,4 +20,5 @@ Thumbs.db
 data/processed.csv
 
 # Local logs
-*.logbackend/gate_report.json
+*.log
+backend/gate_report.json
