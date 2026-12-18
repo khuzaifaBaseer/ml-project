@@ -6,7 +6,7 @@
 
   @if (deployedStatic) {
     <aside class="notice">Static GitHub Pages demonstration only.
-      Predictions require Flask and Angular running locally.</aside>
+      Predictions require the PHP API and Flask model service (Docker Compose locally or on AWS EC2).</aside>
   }
 
   <form (ngSubmit)="submit()">
@@ -41,6 +41,7 @@
           </tbody>
         </table>
       }
+      @if (res.gateway) { <p class="via">Served by the {{ res.gateway | uppercase }} API gateway, model service: Python (Flask)</p> }
       <p>{{ res.disclaimer }}</p>
     </section>
   }
