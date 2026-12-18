@@ -25,7 +25,8 @@ jobs:
         run: docker build -t iot-ids-php-api ./php-api
       - name: Summary
         if: always()
-        run: echo "### PHP API job: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "### PHP API job: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
 
   model-service:
     name: Python model service (pytest, image)
@@ -44,4 +45,5 @@ jobs:
         run: docker build -t iot-ids-backend ./backend
       - name: Summary
         if: always()
-        run: echo "### Model service job: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "### Model service job: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
