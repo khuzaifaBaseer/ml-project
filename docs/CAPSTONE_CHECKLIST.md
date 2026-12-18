@@ -37,19 +37,19 @@ Sheet: "End-to-End DevOps & Research Deployment Pipeline" (8 steps). Status as o
 | Multi-stage builds & .dockerignore | All three are multi-stage; `.dockerignore` in each service folder |
 | Single-command compose.yaml | `docker compose up --build` (3 services, health-checked start order) |
 
-## 6. Deploy on AWS EC2 ⏳
+## 6. Deploy on AWS EC2 ✅
 | Requirement | Evidence |
 |---|---|
-| Ubuntu EC2 & Security Group | Steps and SG table in [DEPLOY_EC2.md](DEPLOY_EC2.md). **Screenshot pending** |
-| Install Docker & Compose | `deploy/ec2-setup.sh`. **Run pending** |
-| Live public IP/DNS deployment | `http://<PUBLIC_IP>:8080`. **Pending** |
+| Ubuntu EC2 & Security Group | t3.small, Ubuntu 26.04.1 LTS, ap-southeast-2; SG `iot-ids-sg` (22 from my IP, 8080 and 8000 open). Steps in [DEPLOY_EC2.md](DEPLOY_EC2.md) |
+| Install Docker & Compose | `deploy/ec2-setup.sh` (adds 4 GB swap, Docker Compose v5.8.1) |
+| Live public IP/DNS deployment | UI at `http://<PUBLIC_IP>:8080` returned Scan via the PHP gateway; `:8000/health` OK (screenshots taken 18 Dec 2026). The IP changes after a stop/start |
 
-## 7. Ansible automation 🟡/⏳
+## 7. Ansible automation ✅
 | Requirement | Evidence |
 |---|---|
 | Container inventory.ini | `ansible/inventory.ini` (3 containers, `community.docker.docker` connection) |
-| Run install_monitoring.yml | `ansible/install_monitoring.yml`; `deploy/run-ansible.sh`. Syntax-checked; **real run pending on EC2** |
-| Idempotent package verification | `state: present` + package_facts/assert + `which`; second run must show `changed=0`. **Screenshot pending** |
+| Run install_monitoring.yml | `ansible/install_monitoring.yml` via `deploy/run-ansible.sh` on the EC2 host: all 3 containers ok=7, failed=0 |
+| Idempotent package verification | `state: present` + package_facts/assert + `which`; repeat run showed `changed=0` on all 3 containers ("Idempotent: second run reported changed=0") |
 
 ## 8. Overleaf LaTeX paper 🟡
 | Requirement | Evidence |

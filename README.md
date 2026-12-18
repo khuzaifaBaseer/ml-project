@@ -110,7 +110,7 @@ GitHub Pages hosts only the static UI (https://khuzaifabaseer.github.io/ml-proje
 ## AWS EC2 and Ansible
 
 See [docs/DEPLOY_EC2.md](docs/DEPLOY_EC2.md).
-- `deploy/ec2-setup.sh` installs Docker and Compose on Ubuntu 24.04, clones this repo and starts the stack.
+- `deploy/ec2-setup.sh` adds swap, installs Docker and Compose, clones this repo and starts the stack. It is deployed and tested on a t3.small, Ubuntu 26.04.1 LTS, in ap-southeast-2.
 - `ansible/inventory.ini` lists the three running containers, reached through the Docker connection, not SSH.
 - `ansible/install_monitoring.yml` installs and verifies `procps`, `curl`, `htop` and `net-tools` idempotently.
 - `deploy/run-ansible.sh` runs the playbook twice. The second run must report `changed=0`.

@@ -4,7 +4,7 @@ Never commit or paste AWS access keys or the `.pem` key file anywhere.
 
 ## 1. Launch the instance (AWS console, EC2 > Launch instance)
 - Name: `iot-ids-capstone`
-- AMI: Ubuntu Server 24.04 LTS (x86_64)
+- AMI: Ubuntu Server LTS (x86_64); deployed on Ubuntu 26.04 LTS in ap-southeast-2
 - Instance type: `t3.small` (2 GB RAM; `t2.micro`/`t3.micro` can run out of memory while building images)
 - Key pair: create one (`.pem`), keep it on your PC only
 - Storage: 20 GB gp3
@@ -23,7 +23,7 @@ The Flask model service (5000) is NOT exposed; only the PHP API talks to it on t
 ssh -i C:\path\to\key.pem ubuntu@<PUBLIC_IP>
 curl -fsSL https://raw.githubusercontent.com/khuzaifaBaseer/ml-project/main/deploy/ec2-setup.sh | bash
 ```
-The script installs Docker Engine + Compose, clones this repo and runs `docker compose up -d --build`.
+The script adds 4 GB of swap (the first build froze on 2 GB RAM without it), installs Docker Engine + Compose, clones this repo and runs `docker compose up -d --build`.
 Then open `http://<PUBLIC_IP>:8080` and `http://<PUBLIC_IP>:8000/health`.
 The public DNS name (`ec2-...compute.amazonaws.com`) works too. The IP changes after stop/start unless an Elastic IP is attached.
 
