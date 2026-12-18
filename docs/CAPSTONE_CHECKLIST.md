@@ -51,12 +51,12 @@ Sheet: "End-to-End DevOps & Research Deployment Pipeline" (8 steps). Status as o
 | Run install_monitoring.yml | `ansible/install_monitoring.yml` via `deploy/run-ansible.sh` on the EC2 host: all 3 containers ok=7, failed=0 |
 | Idempotent package verification | `state: present` + package_facts/assert + `which`; after recreating the containers: run 1 `changed=2`, run 2 `changed=0` on all 3 containers |
 
-## 8. Overleaf LaTeX paper 🟡
+## 8. Overleaf LaTeX paper ✅
 | Requirement | Evidence |
 |---|---|
 | Target journal LaTeX format | `paper/main.tex`, MDPI Sensors class (`Definitions/mdpi`) |
 | Reproducibility & DevOps section | §5.6 "Reproducibility and DevOps" (version control, CI, containers, EC2, Ansible, limits) |
-| Commit source & PDF to GitHub | Source committed. **`paper/paper.pdf` pending** (compile in Overleaf first) |
+| Commit source & PDF to GitHub | `paper/main.tex` and `paper/paper.pdf` (compiled in Overleaf, 12 pages) |
 
 ## Professor's earlier 5 points
 1. Base paper implemented with benchmark performance: ✅ (replication + honest gap)
