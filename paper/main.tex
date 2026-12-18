@@ -1,0 +1,339 @@
+\documentclass[sensors,article,submit,moreauthors,pdftex]{Definitions/mdpi}
+
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\newcommand{\tv}[1]{\textbf{[TO VERIFY: #1]}}
+
+\firstpage{1}
+\makeatletter
+\setcounter{page}{\@firstpage}
+\makeatother
+\pubvolume{1}
+\issuenum{1}
+\articlenumber{0}
+\pubyear{2026}
+\copyrightyear{2026}
+\datereceived{}
+\daterevised{}
+\dateaccepted{}
+\datepublished{}
+\hreflink{https://doi.org/}
+
+\Title{A Leakage-Aware and Class-Aware CI/CD Quality Gate for Deployable IoT Intrusion Detection on IoTID20}
+\TitleCitation{A Leakage-Aware and Class-Aware CI/CD Quality Gate for Deployable IoT Intrusion Detection on IoTID20}
+
+% TO CONFIRM: author name, co-authors, affiliation, city, email
+\Author{Khuzaifa Baseer $^{1,*}$}
+\AuthorNames{Khuzaifa Baseer}
+\AuthorCitation{Baseer, K.}
+\address{%
+$^{1}$ \quad Department of Software Engineering, Air University; [city, country]}
+\corresp{Correspondence: [email]}
+
+\abstract{Machine-learning intrusion detection systems (IDSs) for the Internet of Things (IoT) are usually judged by one aggregate score. That score can hide near-total failure on individual attack classes, and it can be inflated by identifier features that leak the label. Published IDS pipelines are also rarely evaluated as deployable software, so a model that fails on a minority class can still be released. In this study, we replicate the Firefly-optimised LSTM-based IDS of Ogunseyi and Thiyagarajan on the IoTID20 dataset and extend it with an automated, class-aware quality gate that runs inside a continuous integration and continuous delivery (CI/CD) pipeline. Using the published preprocessing, split, and LSTM hyperparameters, our Keras and PyTorch implementations both reach 79.60\% accuracy, against the published 89.54\%, whereas a gradient boosting model reaches 88.89\%. A leakage audit shows that adding the source-port feature raises Random Forest accuracy from 88.35\% to 97.80\% without reflecting attack behaviour. The proposed gate rejects a model if it consumes identifier features or if its recall on any class falls below a threshold. Applied to the 15-feature gradient boosting model deployed in our prototype, which reaches 83.92\% accuracy, the gate blocks the build because recall on the MITM ARP Spoofing class is 19.33\% against a 60\% threshold. After class weighting, MITM recall rises to 61.87\% and the gate passes, at a cost of 5.28 percentage points of overall accuracy (78.64\%). The pipeline is implemented with an Angular front end, a PHP REST API that forwards requests to a Python (Flask) model service, decoupled GitHub Actions workflows, multi-stage Docker images orchestrated by Docker Compose, a deployment script for an Ubuntu AWS EC2 instance, and an Ansible playbook for container configuration; the static front end is also deployed to GitHub Pages. The code is available in a GitHub repository.}
+
+\keyword{intrusion detection system; IoT; IoTID20; CI/CD; MLOps; quality gate; data leakage; class imbalance; gradient boosting; LSTM}
+
+\begin{document}
+
+%==================================================================
+\section{Introduction}
+
+The number of devices connected to the Internet of Things (IoT) keeps growing, and each new device widens the attack surface available to botnets, denial-of-service (DoS) attacks, network scanning, and man-in-the-middle (MITM) attacks \cite{r1}. Network intrusion detection systems (IDSs) based on machine learning are a common response, and many studies report accuracy above 90\% on public IoT benchmarks. A recent example is the explainable LSTM-based IDS of Ogunseyi and Thiyagarajan \cite{r1}. It combines Spearman correlation, mutual information, and a firefly search to select 15 features, and it reports 89.54\% accuracy on the IoTID20 dataset \cite{r2,r3}.
+
+Three problems limit how far such results can be trusted in practice. First, aggregate scores can hide failure on individual classes. On the TON\_IoT dataset, Sirhan et al. \cite{r4} report 0.969 accuracy for a Random Forest while only 0.776 of the rare MITM class is recalled. Second, identifier features can leak the label. Ports, addresses, and timestamps tie samples to the way a testbed generated them, so a model can separate classes without learning attack behaviour \cite{r4,r5,r6}. In our own audit of IoTID20, giving a Random Forest the source-port feature raises its accuracy from 88.35\% to 97.80\%. Third, IDS research is rarely evaluated as software that must be released. Machine-learning systems accumulate maintenance costs that ordinary code does not \cite{r7}, and production-readiness checklists exist \cite{r8}, yet a model that passes an aggregate-accuracy test can still ship with a failed minority class. General-purpose CI/CD release gates already exist. For example, EvalGate \cite{r9} blocks a release on accuracy, calibration, segment-level AUC, leakage-smell, and drift checks, but it targets customer-churn data and does not gate on per-class recall or identifier features. To the best of our search, none of the sources we reviewed (Section~\ref{sec:related}) combines a per-attack-class recall gate with an identifier check as a deployment gate for an IoT IDS.
+
+In this study, we therefore replicate the base paper \cite{r1} and extend it with an executable quality gate. The main contributions of this study are as follows:
+
+\noindent (i) We replicate the preprocessing, 80/20 split, and LSTM hyperparameters of \cite{r1} on IoTID20 in both Keras and PyTorch. Both implementations reach 79.60\% accuracy, so the gap to the published 89.54\% is not caused by the framework. A gradient boosting model reaches 88.89\% accuracy, 90.10\% precision, and 88.84\% F1. We also report per-class recall and confusion matrices, which are not discussed in \cite{r1}.
+
+\noindent (ii) We audit the dataset for shortcut features. The source port is the most important feature of an unrestricted Random Forest (about 21.5\% of total importance) and raises accuracy from 88.35\% to 97.80\%, whereas the destination port carries service information that we keep in our analysis models.
+
+\noindent (iii) We propose a leakage-aware and class-aware quality gate (Algorithm~\ref{alg:gate}), implemented as a Python script and a GitHub Actions job. The gate fails the build when a model uses identifier features or when the recall of any class is below a threshold. We show it blocking and then passing the deployed model.
+
+\noindent (iv) We present a reproducible multi-technology prototype, consisting of an Angular front end, a PHP REST API gateway, a Python (Flask) model service, multi-stage Dockerfiles and a single-command Docker Compose file, three decoupled GitHub Actions workflows (back end, front end, and integration with the quality gate), a cloud deployment procedure for AWS EC2, and an Ansible playbook for idempotent runtime configuration. We state precisely what each component does and does not demonstrate.
+
+%==================================================================
+\section{Related Studies}\label{sec:related}
+
+This section reviews three strands of work that bear on our contribution: how IDS models are evaluated and where shortcut features leak in, how class imbalance is handled and reported, and how machine-learning systems are tested and released as software. We close with the gap that our gate addresses.
+
+\subsection{Evaluation, Data Leakage, and Shortcut Learning}
+
+The base study \cite{r1} selects 15 features from IoTID20 and reports 89.54\% accuracy for an LSTM tuned by the firefly algorithm. Its evaluation relies on aggregate accuracy, precision, recall, and F1, and it uses SHAP and LIME to explain predictions. Sirhan et al. \cite{r4} examine a related setting on TON\_IoT and report that high aggregate scores can coexist with weak recall on a minority class, and that identifier-like columns can inflate results. Arp et al. \cite{r5} describe pitfalls of this kind more generally for machine learning in security, including sampling bias and spurious correlations, which are the same family of problems as the identifier shortcut that we measure on IoTID20 (Section~\ref{sec:audit}). \tv{confirm the exact wording of the pitfalls in [5] and the scope of [4] against the full texts before submission.}
+
+\subsection{Class Imbalance and Worst-Class Recall}
+
+IoTID20 is imbalanced, and attack classes such as MITM ARP spoofing are harder to separate from the others. Resampling methods such as SMOTE \cite{r10} and cost-sensitive learning are the usual remedies. We use class weighting because it needs no synthetic samples and is a one-line change in the training script. Weighted averages of precision, recall, and F1 follow the class frequencies and therefore under-represent small classes. We instead report per-class recall and its minimum, the worst-class recall, which Section~\ref{sec:recall} defines.
+
+\subsection{MLOps, CI/CD, and Release Gates for ML Systems}
+
+Sculley et al. \cite{r7} describe the hidden technical debt of machine-learning systems, and Breck et al. \cite{r8} propose a rubric of tests and monitoring for production readiness, the ML Test Score. EvalGate \cite{r9} applies a release gate in CI for tabular models and blocks releases on accuracy, calibration, segment-level AUC, leakage-smell, and drift checks, with churn prediction as its example. \tv{re-read the abstract of [9] and confirm its authors and venue before citing; we have not read its full text.} We also searched for studies that apply such gates to IoT or network intrusion detection. We did not read the SentinelOps repository, the work of Mohialden et al., or the work of Dhaou et al. in full, so we make no claim about how they differ from ours. \tv{read these three sources and add one sentence on each, or remove them.}
+
+\subsection{Research Gap}
+
+The studies above establish that aggregate IDS scores can mislead, that identifier features can leak labels, and that ML releases benefit from automated tests. To the best of our search, none of the sources we reviewed turns the first two findings into an automated release check for an IoT IDS, one that fails a build when any attack class falls below a recall threshold or when a model uses an identifier feature. Our study fills this gap with a small, reproducible gate, and we make no broader claim about the literature.
+
+%==================================================================
+\section{Theoretical Background}
+
+This section summarizes the models and metrics used in the rest of the study.
+
+\subsection{Long Short-Term Memory Networks}
+
+An LSTM \cite{r11} is a recurrent network whose cell state is controlled by input, forget, and output gates. It was the model of the base study \cite{r1}, and we reproduce it for comparison. The flow features of IoTID20 are not a time series, so the recurrent structure is applied to a feature vector rather than to a sequence of packets.
+
+\subsection{Gradient Boosting and Class Weighting}
+
+Gradient boosting \cite{r12} builds an additive model of decision trees, where each new tree fits the negative gradient of the loss on the current predictions. We use the histogram-based implementation in scikit-learn \cite{r13}, which bins features to speed up training. Class weighting multiplies the loss of each sample by a weight that depends on its class. With the ``balanced'' setting, the weight of class $c$ is
+\begin{equation}
+w_c = \frac{N}{K \cdot N_c}
+\end{equation}
+where $N$ is the number of training samples, $K$ is the number of classes, and $N_c$ is the number of samples in class $c$. Rare classes receive larger weights, so errors on them cost more during training.
+
+\subsection{Per-Class and Worst-Class Recall}\label{sec:recall}
+
+For class $c$, the recall is
+\begin{equation}
+R_c = \frac{TP_c}{TP_c + FN_c}
+\end{equation}
+where $TP_c$ and $FN_c$ are the true positives and false negatives of class $c$. The worst-class recall is the smallest of these values:
+\begin{equation}
+R_{\min} = \min_{c \in \{1,\dots,K\}} R_c
+\end{equation}
+Accuracy and weighted averages can stay high while $R_{\min}$ is low, because they follow the class frequencies. $R_{\min}$ is the quantity our gate checks.
+
+\subsection{Quality Gates in CI/CD}
+
+Continuous integration runs automated checks on every push, and a job that exits with a non-zero status marks the run as failed. A quality gate is such a job whose checks are about the model rather than the code. In GitHub Actions, a later job can declare \texttt{needs: gate}, so that deployment runs only when the gate has passed. The checks of a gate are ordinary programs, so they can be run locally with the same command as in CI.
+
+%==================================================================
+\section{Proposed Architecture}
+
+The proposed system has three parts: a training pipeline that follows the base study, a quality gate that decides whether a trained model may be released, and a small deployment prototype. This section describes each part.
+
+\subsection{Dataset and Preprocessing}
+
+We use IoTID20 \cite{r2}, which contains 625,783 flow records and 86 columns. The target is the \texttt{Cat} column with five classes: Mirai, Scan, DoS, Normal, and MITM ARP Spoofing. After removing duplicate rows, 461,696 records remain. As in the base study \cite{r1}, we split the data 80/20 and scale the features to the range $[0, 1]$ with min-max scaling. The scaler is fitted on the training portion only and is stored inside the saved pipeline, so inference applies the same transformation.
+
+\subsection{Feature Set and Models}
+
+We use the 15 features that the base study selected: Protocol, Tot\_Bwd\_Pkts, Flow\_Pkts/s, Flow\_IAT\_Min, Fwd\_IAT\_Mean, Fwd\_Pkts/s, SYN\_Flag\_Cnt, RST\_Flag\_Cnt, URG\_Flag\_Cnt, ECE\_Flag\_Cnt, Fwd\_Seg\_Size\_Avg, Subflow\_Fwd\_Pkts, Subflow\_Bwd\_Pkts, Subflow\_Bwd\_Byts, and Fwd\_Act\_Data\_Pkts. We train the LSTM of \cite{r1} in Keras and in PyTorch, and a histogram-based gradient boosting classifier (300 iterations, learning rate 0.1, at most 127 leaf nodes, seed 42) in a scikit-learn pipeline with the min-max scaler. The deployed model is the gradient boosting pipeline, saved with its feature list and version, with class weighting switched on.
+
+\subsection{Identifier Audit}\label{sec:audit}
+
+Before building the gate, we trained a Random Forest on the full feature set and read its feature importances. Src\_Port ranked first with about 21.5\% of the total importance. Removing it lowered accuracy from 97.80\% to 88.35\%, so most of the apparent gain came from a feature that identifies the way the testbed was run, not from attack behaviour. The destination port behaves differently. It records which service was targeted, and keeping it improved gradient boosting by about 2.2 points. We therefore keep it in our analysis models, but the gate's forbidden list is deliberately conservative and also contains Dst\_Port, as described in Section~\ref{sec:gate}. The deployed 15-feature model uses neither port.
+
+\subsection{Quality Gate Design}\label{sec:gate}
+
+The gate is a Python script that loads the saved model bundle and a fixed gate set of 7,500 test flows, 1,500 from each class, drawn from the test portion of the split. It applies two checks, shown in Algorithm~\ref{alg:gate}. The first check fails when any forbidden identifier column (Src\_Port, Dst\_Port, Src\_IP, Dst\_IP, Flow\_ID, or Timestamp) appears in the model's feature list. It runs before any prediction, so a model with a forbidden feature stops the gate at once. The second check fails when the recall of any class is below a threshold $\tau$, which we set to 0.60. The script writes a JSON report and exits with status 1 on failure, so CI marks the job as failed.
+
+\begin{algorithm}[H]
+\caption{Leakage-aware and class-aware quality gate}\label{alg:gate}
+\begin{algorithmic}[1]
+\Require model bundle $M$ (pipeline, features), gate set $D$, threshold $\tau$, forbidden set $F$
+\Ensure PASS or FAIL, report
+\State $leaked \gets features(M) \cap F$
+\If{$leaked \neq \emptyset$}
+  \State write report; \Return FAIL \Comment{no prediction is made}
+\EndIf
+\State predict labels for $D$ with $M$
+\For{each class $c$}
+  \State compute $R_c$
+\EndFor
+\State $low \gets \{c : R_c < \tau\}$
+\If{$low \neq \emptyset$}
+  \State write report; \Return FAIL
+\EndIf
+\State write report; \Return PASS
+\end{algorithmic}
+\end{algorithm}
+
+The threshold is a policy choice, not a statistical result. With 1,500 samples per class, the 95\% confidence interval of a recall estimate is about $\pm$2.5 percentage points, so classes that pass by a small margin should be treated as borderline.
+
+\subsection{Deployment Architecture}\label{sec:deploy}
+
+The prototype has three services (Figure~\ref{fig:arch}). The front end is an Angular application served by nginx, which forwards requests under /api/ to a PHP REST API. The PHP API exposes a health route and a prediction route, answers cross-origin (CORS) preflight requests, rejects inputs that are not a JSON object of numeric values, and forwards valid requests to a Python model service over the internal Docker network. The model service is a Flask application that checks that the 15 expected features are present and returns the predicted class, class probabilities, and a disclaimer. The model therefore runs in Python; PHP acts only as the public API layer. Only the front end and the PHP API publish ports; the model service is reachable only from inside the Docker network.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.55cm and 0.6cm, every node/.style={font=\footnotesize},
+  box/.style={draw, rounded corners, align=center, minimum height=0.9cm, text width=2.3cm},
+  arr/.style={-{Stealth}, thick}]
+\node[box] (ui) {Angular UI\\(nginx, :8080)};
+\node[box, right=of ui] (php) {PHP REST API\\(Apache, :8000)};
+\node[box, right=of php] (ml) {Flask model\\service (internal)};
+\node[box, below=of php] (ci) {GitHub Actions:\\back-end, front-end,\\integration + gate};
+\node[box, left=of ci] (gh) {GitHub repo\\(branches, PRs)};
+\node[box, right=of ci] (ec2) {AWS EC2 (Docker\\Compose) + Ansible};
+\draw[arr] (ui) -- (php); \draw[arr] (php) -- (ml);
+\draw[arr] (gh) -- (ci); \draw[arr] (ci) -- (ec2);
+\node[draw, dashed, inner sep=5pt, fit=(ui)(php)(ml), label={[font=\scriptsize]north east:Docker Compose stack}] {};
+\end{tikzpicture}
+\caption{Architecture of the prototype. Requests flow from the Angular front end through the PHP API to the Python model service. Code changes flow from the repository through the CI workflows, which include the quality gate, to the deployment host.\label{fig:arch}}
+\end{figure}
+
+\section{Experimental Results}
+
+\subsection{Experimental Setup}
+
+Experiments ran on a Lenovo LOQ 15IRX9 laptop with an NVIDIA RTX 4050 GPU under Windows with Python 3.12.10. The libraries were PyTorch 2.6.0 (CUDA 12.4), TensorFlow 2.17.1 with Keras, scikit-learn, pandas, and NumPy. The TensorFlow models ran on the CPU. Every experiment uses an 80/20 split with random\_state = 42. The scikit-learn experiments use a stratified split, and the Keras replication uses a non-stratified split, as in the code of \cite{r1}. Each experiment was run once, so no confidence intervals are available for Tables~\ref{tab:replication} to~\ref{tab:recall}.
+
+\subsection{Evaluation Metrics}
+
+We report accuracy and the weighted averages of precision, recall, and F1, as in \cite{r1}, and the macro-averaged one-vs-rest AUC. For the gate we add the per-class recall $R_c$ and the worst-class recall $R_{\min}$ of Section~\ref{sec:recall}. The gate experiments (E13 and E14) were evaluated for accuracy, weighted F1, and per-class recall only. We did not measure their precision or AUC.
+
+\subsection{Replication of the Base Study}
+
+We first reproduced the LSTM of \cite{r1} with its published hyperparameters on the 15 selected features: one layer of 64 units, dropout 0.2, Adam with a learning rate of 0.001, batch size 64, and 20 epochs. Table~\ref{tab:replication} lists all replication and diagnostic experiments. The LSTM reaches 79.60\% in both PyTorch (E1) and Keras (E2), so the framework does not explain the gap to the 89.54\% reported in \cite{r1}. The authors' notebook loads a custom file (IoTID20\_XAI2.csv) that is not the public dataset, and we could not reproduce their Spearman and mutual-information feature counts (50 and 53). Both are plausible reasons for the gap, but we did not test either directly.
+
+\begin{table}[H]
+\caption{Results of the replication and diagnostic experiments (percent; target Cat unless stated).\label{tab:replication}}
+\footnotesize
+\begin{tabularx}{\textwidth}{lXrrrrr}
+\toprule
+\textbf{ID} & \textbf{Setup} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{AUC}\\
+\midrule
+E1  & LSTM (PyTorch), 15 paper features & 79.60 & 71.06 & 79.60 & 72.96 & 92.56\\
+E2  & LSTM (Keras), 15 paper features & 79.60 & 72.23 & 79.60 & 72.97 & 92.55\\
+E3  & LSTM (PyTorch), binary Label (diagnostic) & 97.09 & 96.99 & 97.09 & 97.02 & 96.30\\
+E4  & RF, 15 paper features & 83.61 & 83.86 & 83.61 & 82.93 & 95.56\\
+E5  & RF, all numeric columns incl. ports (diagnostic) & 97.80 & 97.79 & 97.80 & 97.79 & 99.82\\
+E6  & RF, without Src\_Port and Dst\_Port & 85.92 & 87.56 & 85.92 & 86.28 & 96.27\\
+E7  & GB (300 iterations), without both ports & 86.63 & 88.51 & 86.63 & 86.73 & 97.24\\
+E8  & GB (800 iterations), without both ports & 86.66 & 88.47 & 86.66 & 86.80 & 97.25\\
+E9  & RF, without Src\_Port & 88.35 & 89.45 & 88.35 & 88.50 & 97.06\\
+E10 & GB (800 iterations), without Src\_Port & 88.89 & 90.10 & 88.89 & 88.84 & 97.89\\
+E11 & GB (300), class weighting, without Src\_Port & 86.19 & 91.28 & 86.19 & 87.63 & 97.81\\
+E12 & GB (300), without Src\_Port, Normal removed & 88.18 & 89.46 & 88.18 & 88.05 & 97.07\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:base} compares the base study with our LSTM replication (E2) and our best model (E10). E10 uses all numeric columns except Src\_Port (85 features, including 7 added ratio and total columns), not the 15-feature set of E1 and E2. The comparison is therefore indicative only. The reproduced LSTM is about 10 points below the published accuracy, and E10 is 0.65 points below it but higher in precision (by 1.3 points) and F1 (by about 3 points).
+
+\begin{table}[H]
+\caption{Base study against this work (percent).\label{tab:base}}
+\begin{tabularx}{\textwidth}{lCCC}
+\toprule
+\textbf{Metric} & \textbf{Base study LSTM \cite{r1}} & \textbf{This work LSTM (E2)} & \textbf{This work GB (E10)}\\
+\midrule
+Accuracy  & 89.54 & 79.60 & 88.89\\
+Precision & 88.78 & 72.23 & 90.10\\
+Recall    & 89.54 & 79.60 & 88.89\\
+F1        & 85.85 & 72.97 & 88.84\\
+AUC       & not reported & 92.55 & 97.89\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Identifier Audit and Per-Class Analysis}
+
+Giving the Random Forest every numeric column (E5) raises accuracy to 97.80\%, against 88.35\% without Src\_Port (E9). Src\_Port is the most important feature of E5 at about 21.5\% of the total importance, followed by Flow\_Duration (7.8\%), Dst\_Port (7.5\%), and Init\_Bwd\_Win\_Byts (7.1\%). Removing both ports lowers gradient boosting to 86.66\% (E8), so Dst\_Port adds about 2.2 points. We read this as legitimate service information, but this is a judgement and not a tested result. Table~\ref{tab:recall} shows that aggregate scores hide a weak class: the best model E10 recalls only 36.1\% of MITM flows although its accuracy is 88.89\%, and the LSTM recalls 0.04\% of Scan flows with 79.60\% accuracy.
+
+\begin{table}[H]
+\caption{Recall per class of the two final models (percent).\label{tab:recall}}
+\begin{tabularx}{\textwidth}{lCC}
+\toprule
+\textbf{Class} & \textbf{LSTM (E2)} & \textbf{Gradient boosting (E10)}\\
+\midrule
+DoS               & 99.6 & 99.9\\
+MITM ARP Spoofing & 15.1 & 36.1\\
+Mirai             & 97.5 & 90.4\\
+Normal            & 79.2 & 97.0\\
+Scan              & 0.04 & 88.2\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Quality Gate Evaluation}
+
+We applied the gate of Algorithm~\ref{alg:gate} to two gradient boosting pipelines trained on the 15 paper features with the same seed and settings (300 iterations). The only difference is class weighting. Table~\ref{tab:gate} shows the results on the 7,500-flow gate set with $\tau = 0.60$. The unweighted model (E13) fails because MITM recall is 19.33\%. With class weighting (E14), MITM recall rises to 61.87\% and the gate passes. In CI, the failing run marked the quality-gate job red while the back-end and front-end jobs stayed green, so a green test suite and a failing gate can coexist.
+
+\begin{table}[H]
+\caption{Gate results on the 15-feature gradient boosting models (recall in percent).\label{tab:gate}}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{lrrrrrrrrc}
+\toprule
+\textbf{Model} & \textbf{Acc.} & \textbf{W-F1} & \textbf{DoS} & \textbf{MITM} & \textbf{Mirai} & \textbf{Normal} & \textbf{Scan} & $\boldsymbol{R_{\min}}$ & \textbf{Gate}\\
+\midrule
+E13, unweighted         & 83.92 & 83.09 & 99.80 & 19.33 & 90.53 & 85.67 & 65.67 & 19.33 & FAIL\\
+E14, weighted           & 78.64 & 81.12 & 99.80 & 61.87 & 75.27 & 89.07 & 80.00 & 61.87 & PASS\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The remedy has a cost: accuracy falls by 5.28 points, and Mirai recall falls from 90.53\% to 75.27\%. An accuracy-only release rule would therefore have chosen E13 and shipped a model that detects about one in five MITM flows. Two caveats apply. First, with 1,500 flows per class the 95\% confidence interval of a recall estimate is about $\pm$2.5 points, which is larger than the 1.87-point margin by which E14 passes the MITM check. Second, the threshold 0.60 was chosen by us and is not derived from a risk analysis.
+
+We also exercised the identifier check by adding Src\_Port to the feature list of the deployed model. The gate stopped before prediction, reported the leaky feature, and exited with status 1, and with the original model it passed with status 0. Our first version of the gate did not stop at this check and crashed when the gate set lacked the column, so we changed it to run the identifier check first. This test shows that the check fires on a feature name. It does not show how a model that truly learned from such a feature would score.
+
+\subsection{Reproducibility and DevOps}\label{sec:devops}
+
+This subsection describes how the study can be rebuilt and redeployed from the repository, and states for each step what we actually ran.
+
+\textbf{Version control.} The repository holds the training script, the gate script, the 7,500-flow gate test set, the PHP API, the model service with its saved model, the Angular front end, the container files, the CI workflows, the deployment and Ansible files, and this manuscript. The full IoTID20 file is not committed because of its size; it is available from its public source \cite{r2,r3}. Changes are made on feature branches and merged through pull requests, a .gitignore excludes environments, build outputs and secrets, and a .env.example lists the configurable ports and service addresses without any credentials.
+
+\textbf{Continuous integration.} Three workflows run on every push and pull request and report independently. The back-end workflow lints the PHP sources, runs 12 PHP unit tests, runs the 4 Python tests of the model service, and builds both back-end images. The front-end workflow builds the Angular application and its image. The integration workflow first runs the quality gate (Section~\ref{sec:gate}); only if the gate passes does it start the full stack with Docker Compose and check, from outside the containers, that the PHP API reports a healthy model service, that a prediction sent through nginx and PHP returns a class, that a CORS preflight is answered, that a non-numeric input is rejected with status 400, and that the front end is served. A fourth workflow publishes the static front end to GitHub Pages and declares \texttt{needs: gate}.
+
+\textbf{Containers.} Each service has a Dockerfile and a .dockerignore. All three images are multi-stage: the Angular image builds with Node.js and serves the result with nginx, the model-service image installs its runtime dependencies into a virtual environment that is copied into a slim Python image, and the PHP image lints and unit-tests the sources in a first stage so that the image cannot be built if the tests fail. Health checks make Compose start the PHP API only after the model service is healthy, and the front end only after the PHP API is healthy. The whole stack starts with one command, \texttt{docker compose up --build}. On a laptop, this command started all three containers, and the test flow returned the class Scan (47.63\%) through nginx, PHP, and Flask.
+
+\textbf{Cloud deployment.} A setup script installs Docker Engine and the Compose plugin on an Ubuntu 24.04 EC2 instance, clones the repository, and starts the stack. The security group admits SSH from the administrator's address and the front-end and API ports from any address; the model service port is not opened. \tv{after deployment: instance type, region, public DNS, and what was tested from outside, e.g. a prediction from a browser.}
+
+\textbf{Configuration management.} An Ansible inventory lists the three running containers, which Ansible reaches through the Docker connection plugin rather than SSH. A playbook installs monitoring tools (procps, curl, htop, net-tools) in each container with package state \emph{present}, then verifies that every package is installed and every command runs. Because the tasks declare a desired state, a second run should report no changes. \tv{after running on EC2: changed and ok counts of the first and second runs.}
+
+What these steps do not show should also be stated. A green workflow shows that the code builds and that the checks pass; it does not show accuracy on new networks. Images are built in CI but not pushed to a registry, and deployment to EC2 is triggered by hand, not by the pipeline, so the prototype does not implement continuous deployment. Packages installed by Ansible inside running containers are lost when the containers are recreated.
+
+%==================================================================
+\section{Limitations}
+
+This study has the following limitations.
+\begin{itemize}
+\item The base study's custom data file (IoTID20\_XAI2.csv) is not public, we did not re-run the firefly search, we did not build the bidirectional peephole LSTM, and we did not reproduce the LIME and SHAP analysis. Our replication is therefore partial, and the gap between 79.60\% and 89.54\% is not explained.
+\item Each experiment used one random split. We report no confidence intervals or repeated seeds, and the margin by which the gated model passes the MITM check is smaller than the sampling error of the gate set.
+\item The gate threshold (0.60) and the forbidden-column list were chosen by us. We did not compare the gate against an accuracy-only release rule in a controlled experiment, or against other thresholds.
+\item Only one dataset (IoTID20) was used, and the gate set comes from the same capture as the training data, so it does not test generalization to new networks or unseen attacks. The base study itself reports 54.76\% accuracy on unseen attacks \cite{r1}.
+\item The gate fixes one failure with class weighting, which lowers accuracy by 5.28 points. We did not test SMOTE \cite{r10} or other remedies.
+\item The prototype is a demonstration and not a production IDS. The GitHub Pages copy of the front end is static, the EC2 deployment is a single instance started by hand without TLS, authentication, or autoscaling, and the PHP layer adds an extra network hop whose latency we did not measure.
+\end{itemize}
+Future work includes running the gate on more datasets and seeds, choosing the threshold from a risk analysis, adding a drift check, and testing windows of consecutive flows so that a recurrent model uses its temporal structure.
+
+%==================================================================
+\section{Conclusions}
+
+We replicated the explainable LSTM-based IDS of Ogunseyi and Thiyagarajan \cite{r1} on IoTID20 and found that our LSTM reaches 79.60\% accuracy in both PyTorch and Keras, below the published 89.54\%. A gradient boosting model reaches 88.89\% accuracy and 88.84\% F1, and an audit shows that the source port alone lifts a Random Forest from 88.35\% to 97.80\%. We also showed that aggregate scores hide weak classes: an unweighted 15-feature gradient boosting model has 83.92\% accuracy but recalls only 19.33\% of MITM flows.
+
+We proposed a leakage-aware and class-aware quality gate that fails a build when a model uses identifier features or when any class has recall below a threshold. In our experiment, the gate failed the unweighted model and passed the class-weighted one, at a cost of 5.28 points of accuracy. The gate, an Angular front end, a PHP API, a Python model service, decoupled GitHub Actions workflows, Docker Compose, an EC2 deployment script, and an Ansible playbook form a reproducible prototype. The evidence is limited to one dataset, one split, and one threshold, and the pass margin is within sampling error. To the best of our search, this combination has not been reported for IoT intrusion detection, and further evaluation is needed before it can be recommended for practice.
+
+%==================================================================
+\vspace{6pt}
+\authorcontributions{[TO CONFIRM: author names and roles] Conceptualization, methodology, software, validation, formal analysis, investigation, writing---original draft preparation, K.B.; supervision, [instructor name]. All authors have read and agreed to the published version of the manuscript.}
+\funding{This research received no external funding.}
+\institutionalreview{Not applicable.}
+\informedconsent{Not applicable.}
+\dataavailability{The IoTID20 dataset is publicly available \cite{r2,r3}. The code for training, the quality gate, the PHP API, the model service, the front end, the Docker, CI, EC2 and Ansible configuration, and the manuscript source is available at https://github.com/khuzaifaBaseer/ml-project.}
+\acknowledgments{[TO CONFIRM: AI-assistance statement, following the journal and course policy.]}
+\conflictsofinterest{The authors declare no conflicts of interest.}
+
+\begin{adjustwidth}{-\extralength}{0cm}
+\reftitle{References}
+\begin{thebibliography}{999}
+\bibitem{r1} Ogunseyi, T.B.; Thiyagarajan, G. An Explainable LSTM-Based Intrusion Detection System Optimized by Firefly Algorithm for IoT Networks. \emph{Sensors} \textbf{2025}, \emph{25}, 2288. https://doi.org/10.3390/s25072288
+\bibitem{r2} Ullah, I.; Mahmoud, Q.H. A Scheme for Generating a Dataset for Anomalous Activity Detection in IoT Networks. In Proceedings of the Canadian Conference on Artificial Intelligence, 2020; pp. 508--520.
+\bibitem{r3} Kang, H.; Ahn, D.H.; Lee, G.M.; Yoo, J.D.; Park, K.H.; Kim, H.K. IoT Network Intrusion Dataset. IEEE DataPort, 2019. https://doi.org/10.21227/q70p-q449
+\bibitem{r4} Sirhan, N.N.; Serhan, S.I.; Khraishi, T. The Aggregate--Worst-Class Trade-Off in Feature Selection for IoT Intrusion Detection: A Multi-Objective Study on TON\_IoT. \emph{Computation} \textbf{2026}, \emph{14}, 232. https://doi.org/10.3390/computation14100232
+\bibitem{r5} Arp, D.; Quiring, E.; Pendlebury, F.; Warnecke, A.; Pierazzi, F.; Wressnegger, C.; Cavallaro, L.; Rieck, K. Dos and Don'ts of Machine Learning in Computer Security. In Proceedings of the 31st USENIX Security Symposium, Boston, MA, USA, 10--12 August 2022; pp. 3971--3988.
+\bibitem{r6} \tv{no source assigned yet. Choose a source or remove the citation.}
+\bibitem{r7} Sculley, D.; Holt, G.; Golovin, D.; Davydov, E.; Phillips, T.; Ebner, D.; Chaudhary, V.; Young, M.; Crespo, J.-F.; Dennison, D. Hidden Technical Debt in Machine Learning Systems. In Advances in Neural Information Processing Systems 28 (NeurIPS 2015), 2015.
+\bibitem{r8} Breck, E.; Cai, S.; Nielsen, E.; Salib, M.; Sculley, D. The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction. In Proceedings of the 2017 IEEE International Conference on Big Data, 2017.
+\bibitem{r9} \tv{EvalGate. Add authors, title, venue, and year after re-reading the source.}
+\bibitem{r10} Chawla, N.V.; Bowyer, K.W.; Hall, L.O.; Kegelmeyer, W.P. SMOTE: Synthetic Minority Over-sampling Technique. \emph{J. Artif. Intell. Res.} \textbf{2002}, \emph{16}, 321--357.
+\bibitem{r11} Hochreiter, S.; Schmidhuber, J. Long Short-Term Memory. \emph{Neural Comput.} \textbf{1997}, \emph{9}, 1735--1780.
+\bibitem{r12} Friedman, J.H. Greedy Function Approximation: A Gradient Boosting Machine. \emph{Ann. Stat.} \textbf{2001}, \emph{29}, 1189--1232.
+\bibitem{r13} Pedregosa, F.; Varoquaux, G.; Gramfort, A.; Michel, V.; Thirion, B.; Grisel, O.; Blondel, M.; Prettenhofer, P.; Weiss, R.; Dubourg, V.; et al. Scikit-learn: Machine Learning in Python. \emph{J. Mach. Learn. Res.} \textbf{2011}, \emph{12}, 2825--2830.
+\end{thebibliography}
+\end{adjustwidth}
+
+\end{document}
