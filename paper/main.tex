@@ -31,7 +31,7 @@
 $^{1}$ \quad Department of Software Engineering, Air University, Islamabad 44000, Pakistan}
 \corresp{Correspondence: 232061@students.au.edu.pk}
 
-\abstract{Machine-learning intrusion detection systems (IDSs) for the Internet of Things (IoT) are usually judged by one aggregate score. That score can hide near-total failure on individual attack classes, and it can be inflated by identifier features that leak the label. Published IDS pipelines are also rarely evaluated as deployable software, so a model that fails on a minority class can still be released. In this study, we replicate the Firefly-optimised LSTM-based IDS of Ogunseyi and Thiyagarajan on the IoTID20 dataset and extend it with an automated, class-aware quality gate that runs inside a continuous integration and continuous delivery (CI/CD) pipeline. Using the published preprocessing, split, and LSTM hyperparameters, our Keras and PyTorch implementations both reach 79.60\% accuracy, against the published 89.54\%, whereas a gradient boosting model reaches 88.89\%. A leakage audit shows that adding the source-port feature raises Random Forest accuracy from 88.35\% to 97.80\% without reflecting attack behaviour. The proposed gate rejects a model if it consumes identifier features or if its recall on any class falls below a threshold. Applied to the 15-feature gradient boosting model deployed in our prototype, which reaches 83.92\% accuracy, the gate blocks the build because recall on the MITM ARP Spoofing class is 19.33\% against a 60\% threshold. After class weighting, MITM recall rises to 61.87\% and the gate passes, at a cost of 5.28 percentage points of overall accuracy (78.64\%). The pipeline is implemented with an Angular front end, a PHP REST API that forwards requests to a Python (Flask) model service, decoupled GitHub Actions workflows, multi-stage Docker images orchestrated by Docker Compose, a deployment script for an Ubuntu AWS EC2 instance, and an Ansible playbook for container configuration; the static front end is also deployed to GitHub Pages. The code is available in a GitHub repository.}
+\abstract{Machine-learning intrusion detection systems (IDSs) for the Internet of Things (IoT) are usually judged by one aggregate score, which can hide failure on individual attack classes and can be inflated by identifier features that leak the label. We replicate the Firefly-optimised LSTM-based IDS of Ogunseyi and Thiyagarajan on IoTID20 and extend it with a leakage-aware and class-aware quality gate inside a continuous integration and continuous delivery (CI/CD) pipeline. With the published preprocessing and hyperparameters, our Keras and PyTorch LSTMs both reach 79.60\% accuracy (published: 89.54\%), and gradient boosting reaches 88.89\%. Adding the source port raises Random Forest accuracy from 88.35\% to 97.80\% without reflecting attack behaviour. The gate rejects a model that uses identifier features or whose recall on any class is below a threshold. It blocks the deployed 15-feature gradient boosting model (83.92\% accuracy) because MITM ARP Spoofing recall is 19.33\% against a 60\% threshold; after class weighting, MITM recall is 61.87\% and the gate passes, at a cost of 5.28 points of accuracy. The prototype (Angular front end, PHP REST API, Python model service, decoupled GitHub Actions workflows, Docker Compose, AWS EC2 deployment, and Ansible configuration) is publicly available.}
 
 \keyword{intrusion detection system; IoT; IoTID20; CI/CD; MLOps; quality gate; data leakage; class imbalance; gradient boosting; LSTM}
 
@@ -76,7 +76,7 @@ Sculley et al. \cite{r7} describe the hidden technical debt of machine-learning 
 The studies above establish that aggregate IDS scores can mislead, that identifier features can leak labels, and that ML releases benefit from automated tests. To the best of our search, none of the sources we reviewed turns the first two findings into an automated release check for an IoT IDS, one that fails a build when any attack class falls below a recall threshold or when a model uses an identifier feature. Our study fills this gap with a small, reproducible gate, and we make no broader claim about the literature.
 
 %==================================================================
-\section{Theoretical Background}
+\section{Theoretical Background/Preliminaries}
 
 This section summarizes the models and metrics used in the rest of the study.
 
@@ -174,7 +174,7 @@ The prototype has three services (Figure~\ref{fig:arch}). The front end is an An
 \caption{Architecture of the prototype. Requests flow from the Angular front end through the PHP API to the Python model service. Code changes flow from the repository through the CI workflows, which include the quality gate, to the deployment host.\label{fig:arch}}
 \end{figure}
 
-\section{Experimental Results}
+\section{Experimental Results and Analysis}
 
 \subsection{Experimental Setup}
 
@@ -320,12 +320,12 @@ We proposed a leakage-aware and class-aware quality gate that fails a build when
 \reftitle{References}
 \begin{thebibliography}{999}
 \bibitem{r1} Ogunseyi, T.B.; Thiyagarajan, G. An Explainable LSTM-Based Intrusion Detection System Optimized by Firefly Algorithm for IoT Networks. \emph{Sensors} \textbf{2025}, \emph{25}, 2288. https://doi.org/10.3390/s25072288
-\bibitem{r2} Ullah, I.; Mahmoud, Q.H. A Scheme for Generating a Dataset for Anomalous Activity Detection in IoT Networks. In Proceedings of the Canadian Conference on Artificial Intelligence, 2020; pp. 508--520.
-\bibitem{r3} Kang, H.; Ahn, D.H.; Lee, G.M.; Yoo, J.D.; Park, K.H.; Kim, H.K. IoT Network Intrusion Dataset. IEEE DataPort, 2019. https://doi.org/10.21227/q70p-q449
+\bibitem{r2} Ullah, I.; Mahmoud, Q.H. A Scheme for Generating a Dataset for Anomalous Activity Detection in IoT Networks. In Proceedings of the 33rd Canadian Conference on Artificial Intelligence (Canadian AI 2020), Ottawa, ON, Canada, 13--15 May 2020; Springer: Cham, Switzerland, 2020; pp. 508--520.
+\bibitem{r3} Kang, H.; Ahn, D.H.; Lee, G.M.; Yoo, J.D.; Park, K.H.; Kim, H.K. IoT Network Intrusion Dataset. IEEE DataPort, 2019. Available online: https://doi.org/10.21227/q70p-q449 (accessed on 18 December 2026).
 \bibitem{r4} Sirhan, N.N.; Serhan, S.I.; Khraishi, T. The Aggregate--Worst-Class Trade-Off in Feature Selection for IoT Intrusion Detection: A Multi-Objective Study on TON\_IoT. \emph{Computation} \textbf{2026}, \emph{14}, 232. https://doi.org/10.3390/computation14100232
 \bibitem{r5} Arp, D.; Quiring, E.; Pendlebury, F.; Warnecke, A.; Pierazzi, F.; Wressnegger, C.; Cavallaro, L.; Rieck, K. Dos and Don'ts of Machine Learning in Computer Security. In Proceedings of the 31st USENIX Security Symposium, Boston, MA, USA, 10--12 August 2022; pp. 3971--3988.
-\bibitem{r7} Sculley, D.; Holt, G.; Golovin, D.; Davydov, E.; Phillips, T.; Ebner, D.; Chaudhary, V.; Young, M.; Crespo, J.-F.; Dennison, D. Hidden Technical Debt in Machine Learning Systems. In Advances in Neural Information Processing Systems 28 (NeurIPS 2015), 2015.
-\bibitem{r8} Breck, E.; Cai, S.; Nielsen, E.; Salib, M.; Sculley, D. The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction. In Proceedings of the 2017 IEEE International Conference on Big Data, 2017.
+\bibitem{r7} Sculley, D.; Holt, G.; Golovin, D.; Davydov, E.; Phillips, T.; Ebner, D.; Chaudhary, V.; Young, M.; Crespo, J.-F.; Dennison, D. Hidden Technical Debt in Machine Learning Systems. In Proceedings of the Advances in Neural Information Processing Systems 28 (NIPS 2015), Montreal, QC, Canada, 7--12 December 2015; pp. 2503--2511.
+\bibitem{r8} Breck, E.; Cai, S.; Nielsen, E.; Salib, M.; Sculley, D. The ML Test Score: A Rubric for ML Production Readiness and Technical Debt Reduction. In Proceedings of the 2017 IEEE International Conference on Big Data (Big Data), Boston, MA, USA, 11--14 December 2017; pp. 1123--1132.
 \bibitem{r9} PSPMANI. EvalGate: CI/CD Pipeline That Blocks Bad Models. GitHub Repository, 2026. Available online: https://github.com/PSPMANI/evalgate (accessed on 18 December 2026).
 \bibitem{r10} Chawla, N.V.; Bowyer, K.W.; Hall, L.O.; Kegelmeyer, W.P. SMOTE: Synthetic Minority Over-sampling Technique. \emph{J. Artif. Intell. Res.} \textbf{2002}, \emph{16}, 321--357.
 \bibitem{r11} Hochreiter, S.; Schmidhuber, J. Long Short-Term Memory. \emph{Neural Comput.} \textbf{1997}, \emph{9}, 1735--1780.
