@@ -1,12 +1,31 @@
+# Single command: docker compose up --build
+# frontend (Angular + nginx) -> php-api (PHP REST gateway) -> backend (Flask model service)
+name: iot-ids
+
 services:
   backend:
     build: ./backend
+    expose:
+      - "5000"
+    restart: unless-stopped
+
+  php-api:
+    build: ./php-api
+    environment:
+      MODEL_SERVICE_URL: ${MODEL_SERVICE_URL:-http://backend:5000}
+      CORS_ALLOW_ORIGIN: ${CORS_ALLOW_ORIGIN:-*}
     ports:
-      - "5000:5000"
+      - "${API_PORT:-8000}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
 
   frontend:
     build: ./frontend
     ports:
-      - "8080:80"
+      - "${FRONTEND_PORT:-8080}:80"
     depends_on:
-      - backend
+      php-api:
+        condition: service_healthy
+    restart: unless-stopped

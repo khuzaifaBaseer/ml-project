@@ -1,0 +1,72 @@
+---
+# Installs and verifies lightweight monitoring tools inside every app container.
+# Idempotent: the first run reports "changed", a second run reports changed=0.
+- name: Install monitoring tools in the application containers
+  hosts: containers
+  gather_facts: false
+
+  vars:
+    monitoring_packages_debian: [procps, curl, htop, net-tools]
+    monitoring_packages_alpine: [procps-ng, curl, htop, net-tools]
+    verify_commands: [ps, curl, htop, netstat]
+
+  tasks:
+    # Ansible modules need the system Python (plus python3-apt on Debian);
+    # the app images ship without it, so install it only if missing.
+    - name: Bootstrap Python (Debian)
+      ansible.builtin.raw: >
+        /usr/bin/python3 -c 'import apt' 2>/dev/null && echo present ||
+        (apt-get update -qq && apt-get install -y -qq python3 python3-apt >/dev/null && echo installed)
+      register: py_deb
+      changed_when: "'installed' in py_deb.stdout"
+      when: inventory_hostname in groups['debian_containers']
+
+    - name: Bootstrap Python (Alpine)
+      ansible.builtin.raw: >
+        test -x /usr/bin/python3 && echo present ||
+        (apk add --no-cache python3 >/dev/null && echo installed)
+      register: py_alp
+      changed_when: "'installed' in py_alp.stdout"
+      when: inventory_hostname in groups['alpine_containers']
+
+    - name: Install monitoring packages (Debian)
+      ansible.builtin.apt:
+        name: "{{ monitoring_packages_debian }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      when: inventory_hostname in groups['debian_containers']
+
+    - name: Install monitoring packages (Alpine)
+      community.general.apk:
+        name: "{{ monitoring_packages_alpine }}"
+        state: present
+        update_cache: true
+      when: inventory_hostname in groups['alpine_containers']
+
+    - name: Collect installed package facts
+      ansible.builtin.package_facts:
+        manager: auto
+
+    - name: Verify each package is installed
+      ansible.builtin.assert:
+        that: item in ansible_facts.packages
+        quiet: true
+        fail_msg: "{{ item }} is missing on {{ inventory_hostname }}"
+      loop: >-
+        {{ monitoring_packages_debian if inventory_hostname in groups['debian_containers']
+           else monitoring_packages_alpine }}
+
+    - name: Verify monitoring commands run
+      ansible.builtin.command: "which {{ item }}"
+      loop: "{{ verify_commands }}"
+      changed_when: false
+
+    - name: Snapshot of running processes (read-only)
+      ansible.builtin.command: ps aux
+      register: ps_out
+      changed_when: false
+
+    - name: Show process count
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: {{ ps_out.stdout_lines | length - 1 }} processes"

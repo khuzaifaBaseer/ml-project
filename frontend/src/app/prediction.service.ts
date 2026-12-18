@@ -8,6 +8,7 @@ export interface PredictionResponse {
   probabilities?: number[];
   classes?: string[];
   disclaimer?: string;
+  gateway?: string;
 }
 
 @Injectable({ providedIn: 'root' })
