@@ -24,10 +24,9 @@
 \Title{A Leakage-Aware and Class-Aware CI/CD Quality Gate for Deployable IoT Intrusion Detection on IoTID20}
 \TitleCitation{A Leakage-Aware and Class-Aware CI/CD Quality Gate for Deployable IoT Intrusion Detection on IoTID20}
 
-% Confirm with your instructor: co-authors (e.g. supervisor) and campus city
-\Author{Khuzaifa Baseer $^{1,*}$}
-\AuthorNames{Khuzaifa Baseer}
-\AuthorCitation{Baseer, K.}
+\Author{Khuzaifa Baseer $^{1,*}$ and Ali Javed Peerzada $^{1}$}
+\AuthorNames{Khuzaifa Baseer and Ali Javed Peerzada}
+\AuthorCitation{Baseer, K.; Peerzada, A.J.}
 \address{%
 $^{1}$ \quad Department of Software Engineering, Air University, Islamabad 44000, Pakistan}
 \corresp{Correspondence: 232061@students.au.edu.pk}
@@ -282,7 +281,7 @@ This subsection describes how the study can be rebuilt and redeployed from the r
 
 \textbf{Cloud deployment.} A setup script adds a 4~GB swap file, installs Docker Engine and the Compose plugin, clones the repository, and starts the stack. We deployed it on a t3.small EC2 instance (2 vCPUs, 2~GB RAM) running Ubuntu 26.04.1 LTS with Docker Compose v5.8.1 in the ap-southeast-2 (Sydney) region; without the swap file, the first image build stalled because the instance ran out of memory. The security group admits SSH only from the administrator's address and the front-end (8080) and API (8000) ports from any address; the model-service port is not opened. From an external browser, the front end at the instance's public IP address returned the class Scan for the test flow, with the note that the PHP gateway served it, and the PHP health route reported PHP 8.3.38 and a healthy model service with 15 features.
 
-\textbf{Configuration management.} An Ansible inventory lists the three running containers, which Ansible reaches through the Docker connection plugin rather than SSH. A playbook installs monitoring tools (procps, curl, htop, net-tools) in each container with package state \emph{present}, then verifies that every package is installed and every command runs. Because the tasks declare a desired state, a repeated run should report no changes. On the EC2 instance, a repeated run of the playbook against the three containers finished with ok~=~7, changed~=~0, failed~=~0 for each container (two tasks skipped per container, being the Python bootstrap and package step for the other base image), and it confirmed all four packages and commands in every container. \tv{first-run recap after recreating the containers: changed count per container.}
+\textbf{Configuration management.} An Ansible inventory lists the three running containers, which Ansible reaches through the Docker connection plugin rather than SSH. A playbook installs monitoring tools (procps, curl, htop, net-tools) in each container with package state \emph{present}, then verifies that every package is installed and every command runs. Because the tasks declare a desired state, a repeated run should report no changes. On the EC2 instance, we recreated the three containers and ran the playbook twice. The first run finished with ok~=~7, changed~=~2, failed~=~0 for each container (the Python bootstrap and the package installation changed the container), and the second run finished with ok~=~7, changed~=~0, failed~=~0 for each container, confirming that the playbook is idempotent. Two tasks were skipped per container in both runs, namely those written for the other base image (Debian or Alpine).
 
 What these steps do not show should also be stated. A green workflow shows that the code builds and that the checks pass; it does not show accuracy on new networks. Images are built in CI but not pushed to a registry, and deployment to EC2 is triggered by hand, not by the pipeline, so the prototype does not implement continuous deployment. Packages installed by Ansible inside running containers are lost when the containers are recreated.
 
@@ -309,7 +308,7 @@ We proposed a leakage-aware and class-aware quality gate that fails a build when
 
 %==================================================================
 \vspace{6pt}
-\authorcontributions{Conceptualization, methodology, software, validation, formal analysis, investigation, writing---original draft preparation, K.B.; supervision, [instructor name]. All authors have read and agreed to the published version of the manuscript.}
+\authorcontributions{Conceptualization, methodology, software, validation, formal analysis, investigation, writing---original draft preparation, K.B.; supervision and writing---review and editing, A.J.P. All authors have read and agreed to the published version of the manuscript.}
 \funding{This research received no external funding.}
 \institutionalreview{Not applicable.}
 \informedconsent{Not applicable.}

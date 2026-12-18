@@ -49,7 +49,7 @@ Sheet: "End-to-End DevOps & Research Deployment Pipeline" (8 steps). Status as o
 |---|---|
 | Container inventory.ini | `ansible/inventory.ini` (3 containers, `community.docker.docker` connection) |
 | Run install_monitoring.yml | `ansible/install_monitoring.yml` via `deploy/run-ansible.sh` on the EC2 host: all 3 containers ok=7, failed=0 |
-| Idempotent package verification | `state: present` + package_facts/assert + `which`; repeat run showed `changed=0` on all 3 containers ("Idempotent: second run reported changed=0") |
+| Idempotent package verification | `state: present` + package_facts/assert + `which`; after recreating the containers: run 1 `changed=2`, run 2 `changed=0` on all 3 containers |
 
 ## 8. Overleaf LaTeX paper 🟡
 | Requirement | Evidence |
@@ -63,7 +63,7 @@ Sheet: "End-to-End DevOps & Research Deployment Pipeline" (8 steps). Status as o
 2. Frontend and backend run locally and pushed to GitHub: ✅
 3. Frontend on GitHub Pages: ✅ (`pages.yml`, deployed only after the gate passes)
 4. Novelty identified, progress shown: ✅ (gate blocks the unweighted model, passes the weighted one)
-5. Literature support: 🟡 (some references still marked TO VERIFY in the paper)
+5. Literature support: ✅ (all references checked; no TO VERIFY items left)
 
 ## Screenshots to collect for the presentation
 1. Actions tab: Backend CI, Frontend CI, Integration E2E green on `main`; old red CI #4 (gate blocking).
