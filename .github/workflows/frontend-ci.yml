@@ -31,4 +31,5 @@ jobs:
         run: docker build -t iot-ids-frontend .
       - name: Summary
         if: always()
-        run: echo "### Frontend job: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "### Frontend job: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"

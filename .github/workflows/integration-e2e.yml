@@ -28,7 +28,8 @@ jobs:
           path: backend/gate_report.json
       - name: Summary
         if: always()
-        run: echo "### Quality gate: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "### Quality gate: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
 
   e2e:
     name: Compose stack end-to-end
@@ -48,7 +49,8 @@ jobs:
           grep -q '"prediction"' predict.json
           grep -q '"gateway":"php"' predict.json
       - name: CORS preflight on PHP API
-        run: curl -fsS -i -X OPTIONS http://localhost:8000/predict -H 'Origin: http://example.com' | grep -i 'access-control-allow-origin'
+        run: |
+          curl -fsS -i -X OPTIONS http://localhost:8000/predict -H 'Origin: http://example.com' | grep -i 'access-control-allow-origin'
       - name: Invalid input rejected with 400
         run: test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8000/predict -d '{"Protocol":"tcp"}')" = "400"
       - name: Angular UI served
@@ -61,4 +63,5 @@ jobs:
         run: docker compose down
       - name: Summary
         if: always()
-        run: echo "### E2E (compose, PHP gateway, Flask model): ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "### E2E (compose, PHP gateway, Flask model): ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
