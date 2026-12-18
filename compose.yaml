@@ -1,5 +1,7 @@
 # Single command: docker compose up --build
 # frontend (Angular + nginx) -> php-api (PHP REST gateway) -> backend (Flask model service)
+name: iot-ids
+
 services:
   backend:
     build: ./backend
