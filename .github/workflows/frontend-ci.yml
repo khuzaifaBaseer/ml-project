@@ -1,0 +1,34 @@
+name: Frontend CI
+
+# Angular UI only. Fails and reports independently of the backend.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  angular:
+    name: Angular (build, image)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: angular-build
+          path: frontend/dist/
+      - name: Build frontend image (multi-stage)
+        run: docker build -t iot-ids-frontend .
+      - name: Summary
+        if: always()
+        run: echo "### Frontend job: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
