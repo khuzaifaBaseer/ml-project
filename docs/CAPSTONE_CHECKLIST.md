@@ -54,9 +54,9 @@ Sheet: "End-to-End DevOps & Research Deployment Pipeline" (8 steps). Status as o
 ## 8. Overleaf LaTeX paper ✅
 | Requirement | Evidence |
 |---|---|
-| Target journal LaTeX format | `paper/main.tex`, MDPI Sensors class (`Definitions/mdpi`) |
-| Reproducibility & DevOps section | §5.6 "Reproducibility and DevOps" (version control, CI, containers, EC2, Ansible, limits) |
-| Commit source & PDF to GitHub | `paper/main.tex` and `paper/paper.pdf` (compiled in Overleaf, 12 pages) |
+| Target journal LaTeX format | `paper/main_v2.tex` (current) and `paper/main_v1.tex`, MDPI Sensors class (`Definitions/mdpi`) |
+| Reproducibility & DevOps section | v2: "Deployment Pipeline" (Methodology) and "Deployment Results" (Results); v1: §5.6 "Reproducibility and DevOps" |
+| Commit source & PDF to GitHub | v1: `paper/main_v1.tex` and `paper/paper_v1.pdf` (Overleaf, 12 pages); v2: `paper/main_v2.tex`, official PDF pending |
 
 ## Professor's earlier 5 points
 1. Base paper implemented with benchmark performance: ✅ (replication + honest gap)

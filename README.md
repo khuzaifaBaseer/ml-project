@@ -117,7 +117,7 @@ See [docs/DEPLOY_EC2.md](docs/DEPLOY_EC2.md).
 
 ## Paper
 
-`paper/main.tex` is in MDPI Sensors format. It includes a "Reproducibility and DevOps" section. See [paper/README.md](paper/README.md).
+`paper/main_v2.tex` is the current version, in MDPI Sensors format. The deployment pipeline is covered in its Methodology and Results. The first version is kept as `paper/main_v1.tex`. See [paper/README.md](paper/README.md).
 
 ## Repository map
 
@@ -129,7 +129,7 @@ data/           gate test set and sample input (full dataset: see data/README.md
 ansible/        inventory.ini, install_monitoring.yml
 deploy/         ec2-setup.sh, run-ansible.sh
 docs/           DEPLOY_EC2.md, CAPSTONE_CHECKLIST.md, environment.txt
-paper/          main.tex (MDPI), paper.pdf once compiled
+paper/          main_v2.tex (current), main_v1.tex and paper_v1.pdf (first version), analysis/
 .github/        workflows and PR template
 compose.yaml    single-command stack
 ```
